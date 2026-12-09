@@ -1,8 +1,11 @@
 name: Build and release
 
+# A new release is published whenever game/version.txt or launcher/version.txt
+# changes on main. Bump the version and update game/release_notes.txt to release.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["game/version.txt", "launcher/version.txt"]
   workflow_dispatch:
 
 permissions:
@@ -29,11 +32,16 @@ jobs:
 
       - name: Work out the version
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="$(cat game/version.txt)"; fi
-          echo "$v" > game/version.txt
+          v="$(tr -d '[:space:]' < game/version.txt)"
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "launcher=$(cat launcher/version.txt)" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "Release v$v already exists. Bump game/version.txt to publish a new one."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "launcher=$(tr -d '[:space:]' < launcher/version.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Export the game
         run: |
@@ -73,11 +81,12 @@ jobs:
           PY
 
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.v.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "v$VERSION" --target "$GITHUB_SHA" \
             build/BattleForTilearia-win64.zip build/TileariaLauncher.exe build/latest.json \
-            --title "Battle for Tilearia $GITHUB_REF_NAME" \
+            --title "Battle for Tilearia v$VERSION" \
             --notes-file game/release_notes.txt
