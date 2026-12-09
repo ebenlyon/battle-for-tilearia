@@ -1,0 +1,83 @@
+name: Build and release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -sSL -o godot.zip $base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q godot.zip && mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          curl -sSL -o templates.tpz $base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          dir=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p $dir && unzip -q templates.tpz -d /tmp/tpl && mv /tmp/tpl/templates/* $dir/
+          rm templates.tpz godot.zip
+
+      - name: Work out the version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="$(cat game/version.txt)"; fi
+          echo "$v" > game/version.txt
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "launcher=$(cat launcher/version.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Export the game
+        run: |
+          mkdir -p build/game
+          godot --headless --path game --import || true
+          godot --headless --path game --export-release "Windows Desktop" ../build/game/BattleForTilearia.exe
+          cp game/data/config.json build/game/config.json
+          cd build/game && zip -q ../BattleForTilearia-win64.zip *
+
+      - name: Export the launcher
+        run: |
+          godot --headless --path launcher --import || true
+          godot --headless --path launcher --export-release "Windows Desktop" ../build/TileariaLauncher.exe
+
+      - name: Write latest.json
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          LAUNCHER_VERSION: ${{ steps.v.outputs.launcher }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          repo = os.environ["GITHUB_REPOSITORY"]
+          v = os.environ["VERSION"]
+          def sha(p): return hashlib.sha256(open(p, "rb").read()).hexdigest()
+          base = f"https://github.com/{repo}/releases/download/v{v}/"
+          manifest = {
+              "version": v,
+              "notes": open("game/release_notes.txt").read().strip(),
+              "game_url": base + "BattleForTilearia-win64.zip",
+              "game_sha256": sha("build/BattleForTilearia-win64.zip"),
+              "launcher_version": os.environ["LAUNCHER_VERSION"],
+              "launcher_url": base + "TileariaLauncher.exe",
+              "launcher_sha256": sha("build/TileariaLauncher.exe"),
+          }
+          json.dump(manifest, open("build/latest.json", "w"), indent=2)
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            build/BattleForTilearia-win64.zip build/TileariaLauncher.exe build/latest.json \
+            --title "Battle for Tilearia $GITHUB_REF_NAME" \
+            --notes-file game/release_notes.txt
