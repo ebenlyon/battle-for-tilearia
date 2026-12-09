@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle for Tilearia</title>
+<meta name="description" content="Battle for Tilearia: a two-player voxel strategy game. The Lavender Queen against the Briared Flowers.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">Early prototype</p>
+    <h1>Battle for Tilearia</h1>
+    <p class="tagline">Two factions. One river. Five minutes to prepare before the land bridge rises.</p>
+    <div class="cta">
+      <a class="btn primary" id="download" href="https://github.com/ebenlyon/battle-for-tilearia/releases/latest/download/TileariaLauncher.exe">Download the launcher (Windows)</a>
+      <a class="btn" href="https://github.com/ebenlyon/battle-for-tilearia/releases">All releases</a>
+    </div>
+    <p class="version" id="version">Checking the latest version…</p>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <h2>The war for the stream</h2>
+    <p>Battle for Tilearia is a two-player strategy game played on a fully destructible block world. Each player leads a faction from above, gathers resources, raises structures, digs pits, builds walls and towers, and breeds an army. The game is won by destroying the enemy's leader.</p>
+    <div class="phases">
+      <div class="phase">
+        <span class="num">1</span>
+        <h3>Grace period</h3>
+        <p>For the first five minutes the two biomes are cut off by a deep ocean stream. Neither side can cross. Build up, dig in and prepare.</p>
+      </div>
+      <div class="phase">
+        <span class="num">2</span>
+        <h3>The land bridge rises</h3>
+        <p>As the grace period runs out, a land bridge slowly rises out of the water, joining the two cliffs thirty feet above the stream.</p>
+      </div>
+      <div class="phase">
+        <span class="num">3</span>
+        <h3>War</h3>
+        <p>When the timer ends, war is declared. Rain rolls in, night falls every ten minutes and the fog of war closes in. Break the enemy's leader to win.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="factions">
+    <h2>The factions</h2>
+    <article class="faction lavender">
+      <img src="img/lavender-queen.jpg" alt="Concept art of a lavender, floral, insect-like creature">
+      <div>
+        <h3>The Lavender Queen</h3>
+        <p class="home">Home: the pale lavender forest</p>
+        <p>A brood of floral, tendril-limbed insectoids. Their leader is the Queen herself, a towering version of her children whose chest and abdomen swell with bulbous floral egg sacs. Every new creature is bred from her body, so the hive grows outward from a single heart.</p>
+      </div>
+    </article>
+    <article class="faction briar">
+      <img src="img/briared-flowers.jpg" alt="Concept art of two flower creatures with orange petals and green tendril legs">
+      <div>
+        <h3>The Briared Flowers</h3>
+        <p class="home">Home: the jungle</p>
+        <p>Walking blooms of thorn and tendril. Their leader is a gigantic briar flower that scatters seeds across its half of the map. Each seed that takes root becomes a new place for Briared Flowers to be born, far from the mother flower.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="map">
+    <h2>The map</h2>
+    <p>Every match is fought on the same map: the forest in the west, the jungle in the east, and an ocean stream between them with beaches, shallows and a deep channel. An impassable mountain wall closes the north, with a rocky, ore-rich slope at its feet. Everything except the water, the mountain wall and the bedrock can be dug out or built on.</p>
+    <div class="gallery">
+      <figure><img src="img/map-topdown.jpg" alt="Top-down sketch of the map"><figcaption>Top-down layout</figcaption></figure>
+      <figure><img src="img/map-overview.jpg" alt="Sketch of the stream, beaches and land bridge"><figcaption>The stream and the land bridge</figcaption></figure>
+      <figure><img src="img/map-mountain.jpg" alt="Sketch of the mountain wall and rocky slope"><figcaption>The mountain wall and rocky slope</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="play">
+    <h2>How to play</h2>
+    <ol>
+      <li>Download and run the launcher. It installs the newest build and keeps it up to date every time you open it.</li>
+      <li>Press <b>Play</b>. One player chooses a faction and presses <b>Host</b>. The other enters the host's IP address and presses <b>Join</b>.</li>
+      <li>To play over the internet, the host forwards port <b>7777</b> (UDP) on their router, or both players join the same free <a href="https://tailscale.com/">Tailscale</a> network and use the host's Tailscale IP.</li>
+    </ol>
+    <h3>Controls</h3>
+    <table>
+      <tr><td>Move camera</td><td>W A S D or arrow keys, middle mouse drag to rotate, Q and E to turn</td></tr>
+      <tr><td>Zoom</td><td>Mouse wheel</td></tr>
+      <tr><td>Select units</td><td>Left click, or drag a box</td></tr>
+      <tr><td>Move or attack</td><td>Right click the ground or an enemy</td></tr>
+      <tr><td>Command, Dig, Build modes</td><td>1, 2, 3</td></tr>
+      <tr><td>Plant a seed pod (Briared Flowers)</td><td>4</td></tr>
+      <tr><td>Breed or grow a unit</td><td>Space</td></tr>
+      <tr><td>Help</td><td>F1</td></tr>
+    </table>
+  </section>
+
+  <section class="roadmap">
+    <h2>Roadmap</h2>
+    <ul>
+      <li class="done">Fixed map, destructible blocks, land bridge, weather and night</li>
+      <li class="done">Online play for two players</li>
+      <li class="done">Placeholder units and leaders for both factions</li>
+      <li>Unique faction abilities and unit variants</li>
+      <li>Procedurally generated biomes</li>
+      <li>Real models and art</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Battle for Tilearia · <a href="https://github.com/ebenlyon/battle-for-tilearia">Source on GitHub</a></p>
+</footer>
+
+<script>
+fetch("https://api.github.com/repos/ebenlyon/battle-for-tilearia/releases/latest")
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(rel => {
+    const d = new Date(rel.published_at).toLocaleDateString();
+    document.getElementById("version").textContent = "Latest build: " + rel.tag_name + " (" + d + ")";
+  })
+  .catch(() => {
+    document.getElementById("version").textContent = "The first build is on its way.";
+  });
+</script>
+</body>
+</html>
