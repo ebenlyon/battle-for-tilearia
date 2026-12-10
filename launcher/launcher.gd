@@ -20,6 +20,7 @@ var notes: RichTextLabel
 var play_button: Button
 var retry_button: Button
 var downloading := false
+var last_error := ""
 
 
 func _ready() -> void:
@@ -33,7 +34,8 @@ func _ready() -> void:
 	http = HTTPRequest.new()
 	http.use_threads = true
 	http.max_redirects = 10
-	http.timeout = 60.0
+	http.timeout = 30.0
+	http.download_chunk_size = 262144
 	add_child(http)
 	if "--check-only" in OS.get_cmdline_user_args():
 		return
@@ -207,7 +209,7 @@ func _check_for_updates() -> void:
 	if want != "" and (want != have or not FileAccess.file_exists(_game_exe_path())):
 		var ok := await _install_game(manifest["game_url"], manifest.get("game_sha256", ""), want)
 		if not ok:
-			_offline("The download failed.")
+			_offline("The download failed: %s." % last_error)
 			return
 	_ready_to_play()
 
@@ -232,24 +234,34 @@ func _ready_to_play() -> void:
 func _install_game(url: String, sha: String, version: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
 	var zip_path := OS.get_user_data_dir().path_join("download.zip")
-	var ok := await _download(url, zip_path)
+	var ok := false
+	for attempt in 3:
+		ok = await _download(url, zip_path)
+		if ok:
+			break
+		_set_status("%s Retrying (%d of 3)…" % [last_error, attempt + 2])
+		await get_tree().create_timer(2.0).timeout
 	if not ok:
 		return false
 	if sha != "" and FileAccess.get_sha256(zip_path) != sha:
-		_set_status("The download was corrupted. Try again.")
+		last_error = "the file arrived damaged"
 		return false
 	_set_status("Installing version %s…" % version)
 	await get_tree().process_frame
 	var tmp_dir := OS.get_user_data_dir().path_join("game_new")
 	_remove_dir(tmp_dir)
 	if not _unzip(zip_path, tmp_dir):
-		_set_status("Couldn't unpack the download.")
+		last_error = "couldn't unpack it"
 		return false
 	var old_dir := OS.get_user_data_dir().path_join("game_old")
 	_remove_dir(old_dir)
 	if DirAccess.dir_exists_absolute(_install_root()):
-		DirAccess.rename_absolute(_install_root(), old_dir)
-	DirAccess.rename_absolute(tmp_dir, _install_root())
+		if DirAccess.rename_absolute(_install_root(), old_dir) != OK:
+			last_error = "the old version is still in use. Close the game and press Retry"
+			return false
+	if DirAccess.rename_absolute(tmp_dir, _install_root()) != OK:
+		last_error = "couldn't move the new version into place"
+		return false
 	_remove_dir(old_dir)
 	DirAccess.remove_absolute(zip_path)
 	installed = {"version": version}
@@ -305,6 +317,7 @@ func _on_play() -> void:
 # ---------------------------------------------------------------- helpers
 
 func _fetch_text(url: String):
+	http.timeout = 30.0
 	http.download_file = ""
 	var err := http.request(url, ["User-Agent: TileariaLauncher", "Cache-Control: no-cache"])
 	if err != OK:
@@ -315,18 +328,45 @@ func _fetch_text(url: String):
 	return (result[3] as PackedByteArray).get_string_from_utf8()
 
 
+## Downloads a big file. There is no overall time limit, so slow connections still finish.
 func _download(url: String, path: String) -> bool:
+	DirAccess.remove_absolute(path)
+	http.timeout = 0.0
 	http.download_file = path
 	downloading = true
 	var err := http.request(url, ["User-Agent: TileariaLauncher"])
 	if err != OK:
 		downloading = false
 		http.download_file = ""
+		last_error = "couldn't start the download (error %d)" % err
 		return false
 	var result: Array = await http.request_completed
 	downloading = false
 	http.download_file = ""
-	return result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200
+	if result[0] != HTTPRequest.RESULT_SUCCESS:
+		last_error = _result_text(result[0])
+		return false
+	if result[1] != 200:
+		last_error = "GitHub answered with code %d" % result[1]
+		return false
+	return true
+
+
+func _result_text(r: int) -> String:
+	match r:
+		HTTPRequest.RESULT_CANT_CONNECT, HTTPRequest.RESULT_CANT_RESOLVE, HTTPRequest.RESULT_CONNECTION_ERROR:
+			return "couldn't connect to GitHub"
+		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
+			return "a secure connection to GitHub failed"
+		HTTPRequest.RESULT_TIMEOUT:
+			return "the connection timed out"
+		HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN, HTTPRequest.RESULT_DOWNLOAD_FILE_WRITE_ERROR:
+			return "couldn't save the file (is the disk full, or is the game still open?)"
+		HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED:
+			return "the file was too large"
+		HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED:
+			return "too many redirects"
+	return "network error %d" % r
 
 
 func _unzip(zip_path: String, dest: String) -> bool:

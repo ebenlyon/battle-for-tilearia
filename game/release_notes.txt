@@ -1,13 +1,5 @@
-Rulebook v0.1 build. The game now follows Neeko's rulebook adapted from Critters of Calamity.
+Launcher fix. Big downloads no longer fail on slower connections: the launcher used to give up after 60 seconds. It now retries up to 3 times and says why a download failed.
 
-Win by destroying the enemy leader or by reaching 30 Authority. There is no time limit and no comeback.
+If your launcher still can't update, download the new launcher once from the website and run it.
 
-New 50 x 50 map: the forest sits about 30 ft above the stream, the jungle about 40 ft, and a mountain wall surrounds everything. The land bridge ramps between them and carries six ruins. Deep water drowns units, dug holes below sea level flood, and falls of 5 blocks or more hurt.
-
-Economy: no passive income. Miners (Worker Larvae and Root Saplings) mine Wood, Stone and Gold and carry 5 home. Right-click a block with miners selected, or hold Z to mark many. Ruin stone gives relics or Gold. All 8 relics are in. Build and dig range is 3 blocks.
-
-The Carnivorous Queen: fights herself and evolves through 4 stages by feeding, with a Mutation draft each time. Ensnare, Verdant Voracity, Law of Nature, Voracity regen, faster at night and in rain. Chrysalises lay Eggs that hatch as Larvae (weak fighters) or Worker Larvae.
-
-The Briared Flower: Blooming Briars crawl on dirt and creep and fire Thistle Barrages that break blocks and plant Saplings. Thorns are ammo and armor, Frenzied melee at 0 Thorns, Sun Eater, Consume Thicket, Bursting Into Bloom, Pollination, Rain Bloom. Thorn Seeds are the Briar's soldiers, and two idle Seeds bloom into a second Briar.
-
-New controls: Z dig/mine, X place, B build, V Thorn Seed, H hatch choice, 1-6 abilities, double-click to select a type. Press F1 in a match for the full rules.
+The game itself is the same as 0.2.0 (rulebook v0.1 build).
