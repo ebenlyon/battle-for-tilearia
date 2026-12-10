@@ -21,6 +21,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--solo-test" in args:
 		Net.start_solo(1)
+	elif "--screenshot" in args:
+		Net.start_solo(0)
 	elif "--host-test" in args:
 		Net.host(0, int(Config.f("port", 7777)))
 	elif "--join-test" in args:
@@ -145,6 +147,8 @@ func _on_match_start(faction: int, solo: bool) -> void:
 		_run_smoke_test()
 	elif "--host-test" in args or "--join-test" in args:
 		_run_net_test()
+	elif "--screenshot" in args:
+		_run_screenshot()
 
 
 func _on_opponent_left() -> void:
@@ -162,6 +166,25 @@ func _leave_match() -> void:
 		match_node = null
 	menu.visible = true
 	status.text = ""
+
+
+## Saves a picture of the start of a solo match to user://screenshot.png (for checking the look).
+func _run_screenshot() -> void:
+	for i in 90:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("user://screenshot.png")
+	match_node.rts.target_dist = 95.0
+	match_node.rts.position = Vector3(50, 20, 50)
+	match_node.fog_t = 999.0
+	var all := PackedByteArray()
+	all.resize(VoxelWorld.SX * VoxelWorld.SZ)
+	all.fill(1)
+	match_node.terrain.update_fog(all)
+	for i in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("user://screenshot_far.png")
+	print("saved ", ProjectSettings.globalize_path("user://screenshot.png"))
+	get_tree().quit()
 
 
 ## Two local copies (--host-test and --join-test) check that snapshots and edits reach the joining player.

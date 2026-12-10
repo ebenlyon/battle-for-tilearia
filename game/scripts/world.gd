@@ -1,21 +1,21 @@
 class_name VoxelWorld
 extends RefCounted
-## Block data for the fixed 50 x 50 map, plus terrain queries used by units and the camera.
+## Block data for the fixed 100 x 100 map, plus terrain queries used by units and the camera.
 ## X runs west (forest) to east (jungle). Z runs north to south. A mountain wall surrounds the map.
 
-const SX := 50
-const SZ := 50
+const SX := 100
+const SZ := 100
 const SY := 32
 const WATER_TOP := 8          # sea level: top water block
 const FOREST_TOP := 18        # forest plateau, 10 blocks (about 30 ft) above the water
 const JUNGLE_TOP := 21        # jungle plateau, 13 blocks (about 40 ft) above the water
 const GROUND := FOREST_TOP    # kept for older callers
-const BRIDGE_Z0 := 21
-const BRIDGE_Z1 := 30         # exclusive
+const BRIDGE_Z0 := 43
+const BRIDGE_Z1 := 57         # exclusive
 const BRIDGE_FIRST_LAYER := 3
-const STREAM_HALF := 9.0      # distance from the stream center to the plateau edge
-const QUEEN_POS := Vector2i(7, 25)
-const BRIAR_POS := Vector2i(43, 25)
+const STREAM_HALF := 14.0     # distance from the stream center to the plateau edge
+const QUEEN_POS := Vector2i(12, 50)
+const BRIAR_POS := Vector2i(88, 50)
 
 var data := PackedByteArray()
 ## Height a unit stands at in each column, or -1 when the column can't be walked on.
@@ -61,11 +61,11 @@ func top_block(x: int, z: int) -> Vector2i:
 # ---------------------------------------------------------------- map shape
 
 static func stream_center(z: float) -> float:
-	return 25.0 + 1.5 * sin(z * 0.2 + 0.4)
+	return 50.0 + 2.5 * sin(z * 0.1 + 0.4)
 
 
 static func is_wall(x: int, z: int) -> bool:
-	return x < 1 or z < 1 or x >= SX - 1 or z >= SZ - 1 or z < 3 + int(1.2 * sin(x * 0.4))
+	return x < 1 or z < 1 or x >= SX - 1 or z >= SZ - 1 or z < 3 + int(1.5 * sin(x * 0.2))
 
 
 ## 0 = Carnivorous Queen (west), 1 = Briared Flower (east).
@@ -89,14 +89,14 @@ static func _hash(x: int, z: int, salt: int) -> float:
 
 ## Height of the stream bed or bank at distance d from the stream center.
 func _stream_top(d: float, plateau: int) -> int:
-	if d < 3.0:
+	if d < 5.5:
 		return 2
-	if d < 4.5:
+	if d < 8.0:
 		return 6
-	if d < 6.0:
+	if d < 10.0:
 		return WATER_TOP + 1
 	if d < STREAM_HALF:
-		return WATER_TOP + 1 + int(round((d - 6.0) / (STREAM_HALF - 6.0) * float(plateau - WATER_TOP - 1)))
+		return WATER_TOP + 1 + int(round((d - 10.0) / (STREAM_HALF - 10.0) * float(plateau - WATER_TOP - 1)))
 	return 999
 
 
@@ -121,7 +121,7 @@ func generate() -> void:
 				top += 1
 			var st := _stream_top(d, plateau)
 			var water := false
-			var water_id := Blocks.WATER_DEEP if d < 4.5 else Blocks.WATER_SHALLOW
+			var water_id := Blocks.WATER_DEEP if d < 8.0 else Blocks.WATER_SHALLOW
 			if st < top:
 				top = st
 				water = st < WATER_TOP
@@ -131,14 +131,14 @@ func generate() -> void:
 				if y == 0:
 					id = Blocks.BEDROCK
 				elif y == top:
-					if d < 6.0:
+					if d < 10.0:
 						id = Blocks.SAND
 					elif bank:
 						id = Blocks.DIRT
 					else:
 						id = Blocks.GRASS_FOREST if forest else Blocks.GRASS_JUNGLE
 				elif y >= top - 2:
-					if d < 6.0:
+					if d < 10.0:
 						id = Blocks.SAND
 					elif bank and _hash(x + y, z, 9) < 0.18:
 						id = Blocks.ORE  # gold veins near the bridge
@@ -165,10 +165,10 @@ func _plant_trees() -> void:
 			if absf(x - cx) < STREAM_HALF + 2.0:
 				continue
 			var p := Vector2(x, z)
-			if p.distance_to(Vector2(QUEEN_POS)) < 6.5 or p.distance_to(Vector2(BRIAR_POS)) < 6.5:
+			if p.distance_to(Vector2(QUEEN_POS)) < 8.0 or p.distance_to(Vector2(BRIAR_POS)) < 8.0:
 				continue
 			var forest := x < cx
-			var chance := 0.05 if forest else 0.075
+			var chance := 0.03 if forest else 0.045
 			if _hash(x, z, 3) > chance:
 				continue
 			var base := plateau_top(x, z)
@@ -226,8 +226,8 @@ func raise_bridge_layer(layer: int) -> Array:
 static func ruin_sites() -> Array:
 	var out := []
 	for side in [-1.0, 1.0]:
-		for z in [22, 25, 28]:
-			var x := int(round(stream_center(z) + side * 6.0))
+		for z in [46, 50, 54]:
+			var x := int(round(stream_center(z) + side * (STREAM_HALF - 4.0)))
 			out.append(Vector2i(x, z))
 	return out
 

@@ -1,5 +1,7 @@
-Launcher fix. Big downloads no longer fail on slower connections: the launcher used to give up after 60 seconds. It now retries up to 3 times and says why a download failed.
+Graphics fix and a bigger map.
 
-If your launcher still can't update, download the new launcher once from the website and run it.
+Blocks were drawn inside out, so the ground looked see-through and hollow. Every block face now draws the right way round, and colors are no longer washed out.
 
-The game itself is the same as 0.2.0 (rulebook v0.1 build).
+The map is now 100 x 100 blocks (twice as wide and twice as long), and the stream between the forest and the jungle is 10 blocks wider. The land bridge and its six ruins have moved and grown to match. Trees are a little sparser so you can see your units.
+
+Launcher fix from 0.2.1 is included: if your launcher can't update, download it again from the website.

@@ -123,7 +123,7 @@ func _build_chunk(c: Vector2i) -> void:
 						c1.y -= top_drop
 						c2.y -= top_drop
 						c3.y -= top_drop
-					verts.append_array([c0, c1, c2, c0, c2, c3])
+					verts.append_array([c0, c2, c1, c0, c3, c2])  # clockwise, so Godot treats it as the front face
 					var nv := Vector3(n)
 					norms.append_array([nv, nv, nv, nv, nv, nv])
 					cols.append_array([col, col, col, col, col, col])

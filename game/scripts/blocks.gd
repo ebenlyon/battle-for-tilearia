@@ -42,7 +42,7 @@ const COLORS := [
 	Color("e8d48f"),            # sand
 	Color("6ff0e6"),            # shallow water
 	Color("2f6ff0"),            # deep water
-	Color("c4b0d8"),            # forest grass (lavender)
+	Color("a993c4"),            # forest grass (lavender)
 	Color("5fa83c"),            # jungle grass
 	Color("e6dcee"),            # forest wood (pale)
 	Color("b48fd6"),            # forest leaves (lavender)

@@ -2351,9 +2351,9 @@ func _update_atmosphere(delta: float) -> void:
 	night_amt = move_toward(night_amt, 1.0 if night else 0.0, delta / 8.0)
 	rain_amt = move_toward(rain_amt, 1.0 if raining else 0.0, delta / 5.0)
 	terrain.set_darkness(night_amt, rain_amt)
-	sun.light_energy = lerpf(1.1, 0.12, night_amt) * lerpf(1.0, 0.6, rain_amt)
+	sun.light_energy = lerpf(0.9, 0.12, night_amt) * lerpf(1.0, 0.6, rain_amt)
 	sun.light_color = Color("fff4e0").lerp(Color("8fa0ff"), night_amt)
-	env.ambient_light_energy = lerpf(0.7, 0.25, night_amt)
+	env.ambient_light_energy = lerpf(0.55, 0.25, night_amt)
 	var sm: ProceduralSkyMaterial = env.sky.sky_material
 	var day_top := Color("6fa8e8").lerp(Color("6c7688"), rain_amt)
 	var day_hor := Color("c4dcf2").lerp(Color("9aa3ad"), rain_amt)
