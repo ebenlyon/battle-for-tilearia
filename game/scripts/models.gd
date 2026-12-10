@@ -212,3 +212,59 @@ static func seed_pod(root: Node3D) -> void:
 		b.add_child(holder)
 		part(holder, prism(Vector3(0.35, 0.8, 0.05)), PETAL, Vector3(0, 0.55, 0.45), Vector3(-25, 0, 0))
 	part(b, sphere(0.15), BUD, Vector3(0, 1.4, 0), Vector3.ZERO, Vector3.ONE, 0.8)
+
+
+# ---------------------------------------------------------------- rulebook pieces
+
+## Worker Larvae: a small larvae with a pale digging claw.
+static func worker_larvae(root: Node3D) -> void:
+	lavender_drone(root, 0.55)
+	part(root, prism(Vector3(0.12, 0.45, 0.12)), PEARL, Vector3(0.18, 0.75, 0.55), Vector3(70, 0, 0))
+	part(root, sphere(0.12), Color("a8865c"), Vector3(-0.2, 0.75, -0.2))
+
+
+## A silk cocoon wrapping an ensnared unit.
+static func cocoon(root: Node3D) -> void:
+	part(root, sphere(0.42), Color("f3eef7"), Vector3(0, 0.55, 0), Vector3.ZERO, Vector3(1, 1.4, 1), 0.15)
+	for i in 4:
+		part(root, cyl(0.44, 0.44, 0.05), LAV_LIGHT, Vector3(0, 0.25 + i * 0.2, 0), Vector3(8 * (i - 1.5), 0, 6))
+
+
+static func egg(root: Node3D) -> void:
+	part(root, sphere(0.32), EGG, Vector3(0, 0.38, 0), Vector3.ZERO, Vector3(1, 1.25, 1), 0.3)
+	for k in 3:
+		part(root, prism(Vector3(0.22, 0.4, 0.04)), LAV, Vector3(0, 0.12, 0), Vector3(-30, k * 120, 0))
+
+
+## The Chrysalis: a hanging floral pod on a stalk where Eggs are laid.
+static func chrysalis(root: Node3D) -> void:
+	part(root, cyl(0.9, 1.2, 0.4), LAV_DARK, Vector3(0, 0.2, 0))
+	part(root, sphere(0.95), LAV, Vector3(0, 1.6, 0), Vector3.ZERO, Vector3(1, 1.5, 1), 0.1)
+	for i in 6:
+		var h := Node3D.new()
+		h.rotation_degrees = Vector3(0, i * 60, 0)
+		root.add_child(h)
+		part(h, prism(Vector3(0.6, 1.9, 0.06)), LAV_LIGHT, Vector3(0, 1.5, 0.85), Vector3(-12, 0, 0))
+	part(root, sphere(0.25), PEARL, Vector3(0, 3.1, 0), Vector3.ZERO, Vector3.ONE, 0.8)
+
+
+## Root Sapling: a stubby root-bulb that tunnels under creep.
+static func root_sapling(root: Node3D) -> void:
+	part(root, sphere(0.35), Color("7a5534"), Vector3(0, 0.4, 0), Vector3.ZERO, Vector3(1, 0.8, 1.2))
+	for i in 4:
+		var a := i * 90.0
+		part(root, cyl(0.02, 0.06, 0.6), STEM_DARK, Vector3(sin(deg_to_rad(a)) * 0.25, 0.2, cos(deg_to_rad(a)) * 0.25),
+			Vector3(cos(deg_to_rad(a)) * 40, 0, -sin(deg_to_rad(a)) * 40))
+	part(root, prism(Vector3(0.18, 0.5, 0.05)), STEM, Vector3(0, 0.85, 0))
+	part(root, sphere(0.08), BUD, Vector3(0, 1.1, 0), Vector3.ZERO, Vector3.ONE, 0.8)
+
+
+## Prickly Thicket: a mound of thorny stems where Saplings grow.
+static func thicket(root: Node3D) -> void:
+	part(root, sphere(1.1), STEM_DARK, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3(1.2, 0.6, 1.2))
+	for i in 9:
+		var a := deg_to_rad(i * 40.0)
+		var r := 0.4 + 0.5 * float(i % 3) / 2.0
+		part(root, prism(Vector3(0.18, 1.4 + 0.3 * (i % 2), 0.18)), STEM if i % 2 else PETAL_DARK,
+			Vector3(sin(a) * r, 1.0, cos(a) * r), Vector3(cos(a) * 18, 0, -sin(a) * 18))
+	part(root, sphere(0.3), PETAL, Vector3(0, 1.9, 0), Vector3.ZERO, Vector3.ONE, 0.5)

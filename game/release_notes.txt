@@ -1,1 +1,13 @@
-First playable prototype. One fixed map with the forest, the jungle, the ocean stream and the mountain wall. Every block except water, the mountain wall, bedrock and the land bridge can be dug or built on. A 5 minute grace period, after which the land bridge (which rises during the second half of grace) opens the way. Rain can roll in every 5 minutes and night falls every 10 minutes, both shrinking your vision. Two factions with placeholder units: the Lavender Queen breeds Drones at her body, and the Briar Flower grows Briarlings and can plant seed pods to grow them elsewhere. Destroy the enemy leader to win. Host, join by IP, or try a solo test.
+Rulebook v0.1 build. The game now follows Neeko's rulebook adapted from Critters of Calamity.
+
+Win by destroying the enemy leader or by reaching 30 Authority. There is no time limit and no comeback.
+
+New 50 x 50 map: the forest sits about 30 ft above the stream, the jungle about 40 ft, and a mountain wall surrounds everything. The land bridge ramps between them and carries six ruins. Deep water drowns units, dug holes below sea level flood, and falls of 5 blocks or more hurt.
+
+Economy: no passive income. Miners (Worker Larvae and Root Saplings) mine Wood, Stone and Gold and carry 5 home. Right-click a block with miners selected, or hold Z to mark many. Ruin stone gives relics or Gold. All 8 relics are in. Build and dig range is 3 blocks.
+
+The Carnivorous Queen: fights herself and evolves through 4 stages by feeding, with a Mutation draft each time. Ensnare, Verdant Voracity, Law of Nature, Voracity regen, faster at night and in rain. Chrysalises lay Eggs that hatch as Larvae (weak fighters) or Worker Larvae.
+
+The Briared Flower: Blooming Briars crawl on dirt and creep and fire Thistle Barrages that break blocks and plant Saplings. Thorns are ammo and armor, Frenzied melee at 0 Thorns, Sun Eater, Consume Thicket, Bursting Into Bloom, Pollination, Rain Bloom. Thorn Seeds are the Briar's soldiers, and two idle Seeds bloom into a second Briar.
+
+New controls: Z dig/mine, X place, B build, V Thorn Seed, H hatch choice, 1-6 abilities, double-click to select a type. Press F1 in a match for the full rules.

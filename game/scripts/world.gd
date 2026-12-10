@@ -1,18 +1,21 @@
 class_name VoxelWorld
 extends RefCounted
-## Block data for the fixed map, plus terrain queries used by units and the camera.
-## X runs west (forest) to east (jungle). Z runs north (mountain) to south.
+## Block data for the fixed 50 x 50 map, plus terrain queries used by units and the camera.
+## X runs west (forest) to east (jungle). Z runs north to south. A mountain wall surrounds the map.
 
-const SX := 160
-const SZ := 100
-const SY := 48
-const GROUND := 23          # top block of the plateaus
-const WATER_TOP := 14       # top water block (9 blocks, about 30 ft, below the plateaus)
-const BRIDGE_Z0 := 44
-const BRIDGE_Z1 := 56       # exclusive
-const BRIDGE_FIRST_LAYER := 4
-const QUEEN_POS := Vector2i(22, 50)
-const BRIAR_POS := Vector2i(138, 50)
+const SX := 50
+const SZ := 50
+const SY := 32
+const WATER_TOP := 8          # sea level: top water block
+const FOREST_TOP := 18        # forest plateau, 10 blocks (about 30 ft) above the water
+const JUNGLE_TOP := 21        # jungle plateau, 13 blocks (about 40 ft) above the water
+const GROUND := FOREST_TOP    # kept for older callers
+const BRIDGE_Z0 := 21
+const BRIDGE_Z1 := 30         # exclusive
+const BRIDGE_FIRST_LAYER := 3
+const STREAM_HALF := 9.0      # distance from the stream center to the plateau edge
+const QUEEN_POS := Vector2i(7, 25)
+const BRIAR_POS := Vector2i(43, 25)
 
 var data := PackedByteArray()
 ## Height a unit stands at in each column, or -1 when the column can't be walked on.
@@ -46,23 +49,36 @@ func set_block(x: int, y: int, z: int, id: int) -> void:
 		_update_walk(x, z)
 
 
+## Top block of a column (ignoring leaves), and its y. Returns Vector2i(id, y).
+func top_block(x: int, z: int) -> Vector2i:
+	for y in range(SY - 1, -1, -1):
+		var id := get_block(x, y, z)
+		if id != Blocks.AIR and not Blocks.is_leaf(id):
+			return Vector2i(id, y)
+	return Vector2i(Blocks.AIR, -1)
+
+
 # ---------------------------------------------------------------- map shape
 
 static func stream_center(z: float) -> float:
-	return 80.0 + 5.0 * sin(z * 0.07 + 0.5)
+	return 25.0 + 1.5 * sin(z * 0.2 + 0.4)
 
 
-static func mountain_line(x: float) -> float:
-	return 9.0 + 2.5 * sin(x * 0.09) + 1.5 * sin(x * 0.21 + 1.0)
+static func is_wall(x: int, z: int) -> bool:
+	return x < 1 or z < 1 or x >= SX - 1 or z >= SZ - 1 or z < 3 + int(1.2 * sin(x * 0.4))
 
 
-## 0 = Lavender Queen (west), 1 = Briared Flowers (east).
+## 0 = Carnivorous Queen (west), 1 = Briared Flower (east).
 static func side_of(x: float, z: float) -> int:
 	return 0 if x < stream_center(z) else 1
 
 
 static func in_stream_zone(x: float, z: float) -> bool:
-	return absf(x - stream_center(z)) < 19.0
+	return absf(x - stream_center(z)) < STREAM_HALF
+
+
+static func plateau_top(x: float, z: float) -> int:
+	return FOREST_TOP if side_of(x, z) == 0 else JUNGLE_TOP
 
 
 static func _hash(x: int, z: int, salt: int) -> float:
@@ -71,15 +87,16 @@ static func _hash(x: int, z: int, salt: int) -> float:
 	return float(h % 100000) / 100000.0
 
 
-func _stream_top(d: float) -> int:
+## Height of the stream bed or bank at distance d from the stream center.
+func _stream_top(d: float, plateau: int) -> int:
+	if d < 3.0:
+		return 2
+	if d < 4.5:
+		return 6
 	if d < 6.0:
-		return 3
-	if d < 10.0:
-		return 11
-	if d < 13.0:
-		return 15
-	if d < 19.0:
-		return 15 + int(round((d - 13.0) / 6.0 * float(GROUND - 15)))
+		return WATER_TOP + 1
+	if d < STREAM_HALF:
+		return WATER_TOP + 1 + int(round((d - 6.0) / (STREAM_HALF - 6.0) * float(plateau - WATER_TOP - 1)))
 	return 999
 
 
@@ -88,55 +105,47 @@ func generate() -> void:
 	for z in SZ:
 		var cx := stream_center(z)
 		for x in SX:
-			var d := absf(x - cx)
-			var forest := x < cx
-			var zw := mountain_line(x)
-			var top := GROUND
-			# Gentle bumps on the plateaus, flat around the leaders.
-			var bump := 0.8 * sin(x * 0.19) * cos(z * 0.23) + 0.7 * sin((x + z) * 0.11)
-			var near_leader := Vector2(x, z).distance_to(Vector2(QUEEN_POS)) < 12.0 \
-					or Vector2(x, z).distance_to(Vector2(BRIAR_POS)) < 12.0
-			if bump > 0.6 and not near_leader:
-				top += 1
-			var slope := z < zw + 7.0
-			if slope:
-				top = GROUND + int((zw + 7.0 - z) * 1.3)
-			var st := _stream_top(d)
-			var water := false
-			var water_id := Blocks.WATER_DEEP if d < 6.0 else Blocks.WATER_SHALLOW
-			if st < top:
-				top = st
-				water = st < WATER_TOP
-			var wall := z < zw or x < 3 or x >= SX - 3 or z >= SZ - 3
-			if wall:
-				var wall_top := 30
-				if z < zw:
-					wall_top = 38 + int(5.0 * sin(x * 0.05) + 3.0 * sin(x * 0.17))
+			if is_wall(x, z):
+				var wall_top := 27 + int(2.0 * sin(x * 0.3) + 1.5 * sin(z * 0.37))
 				for y in range(0, mini(wall_top, SY - 1) + 1):
 					data[idx(x, y, z)] = Blocks.BEDROCK if y == 0 else Blocks.MOUNTAIN
 				continue
+			var d := absf(x - cx)
+			var forest := x < cx
+			var plateau := FOREST_TOP if forest else JUNGLE_TOP
+			var top := plateau
+			var near_leader := Vector2(x, z).distance_to(Vector2(QUEEN_POS)) < 6.0 \
+					or Vector2(x, z).distance_to(Vector2(BRIAR_POS)) < 6.0
+			var bump := 0.8 * sin(x * 0.5) * cos(z * 0.43) + 0.7 * sin((x + z) * 0.31)
+			if bump > 0.75 and not near_leader:
+				top += 1
+			var st := _stream_top(d, plateau)
+			var water := false
+			var water_id := Blocks.WATER_DEEP if d < 4.5 else Blocks.WATER_SHALLOW
+			if st < top:
+				top = st
+				water = st < WATER_TOP
+			var bank := d < STREAM_HALF
 			for y in range(0, top + 1):
 				var id := Blocks.STONE
 				if y == 0:
 					id = Blocks.BEDROCK
 				elif y == top:
-					if slope:
-						id = Blocks.ORE if _hash(x, z, 7) < 0.12 else Blocks.STONE
-					elif d < 13.0:
+					if d < 6.0:
 						id = Blocks.SAND
-					elif d < 19.0:
+					elif bank:
 						id = Blocks.DIRT
 					else:
 						id = Blocks.GRASS_FOREST if forest else Blocks.GRASS_JUNGLE
-				elif y >= top - 3:
-					if slope:
-						id = Blocks.ORE if _hash(x + y, z, 9) < 0.1 else Blocks.STONE
-					elif d < 13.0:
+				elif y >= top - 2:
+					if d < 6.0:
 						id = Blocks.SAND
+					elif bank and _hash(x + y, z, 9) < 0.18:
+						id = Blocks.ORE  # gold veins near the bridge
 					else:
 						id = Blocks.SOIL_FOREST if forest else Blocks.DIRT
-				elif _hash(x * 3 + y, z, 11) < 0.015:
-					id = Blocks.ORE
+				elif _hash(x * 3 + y, z, 11) < 0.03:
+					id = Blocks.ORE   # rare deep veins
 				data[idx(x, y, z)] = id
 			if water:
 				for y in range(top + 1, WATER_TOP + 1):
@@ -148,25 +157,27 @@ func generate() -> void:
 
 
 func _plant_trees() -> void:
-	for z in range(6, SZ - 6):
-		for x in range(6, SX - 6):
+	for z in range(3, SZ - 3):
+		for x in range(3, SX - 3):
+			if is_wall(x, z) or is_wall(x, z - 2):
+				continue
 			var cx := stream_center(z)
-			if absf(x - cx) < 23.0 or z < mountain_line(x) + 10.0:
+			if absf(x - cx) < STREAM_HALF + 2.0:
 				continue
 			var p := Vector2(x, z)
-			if p.distance_to(Vector2(QUEEN_POS)) < 13.0 or p.distance_to(Vector2(BRIAR_POS)) < 13.0:
+			if p.distance_to(Vector2(QUEEN_POS)) < 6.5 or p.distance_to(Vector2(BRIAR_POS)) < 6.5:
 				continue
 			var forest := x < cx
-			var chance := 0.022 if forest else 0.032
+			var chance := 0.05 if forest else 0.075
 			if _hash(x, z, 3) > chance:
 				continue
-			var base := GROUND
+			var base := plateau_top(x, z)
 			while get_block(x, base + 1, z) != Blocks.AIR:
 				base += 1
-			var trunk_h := (4 + int(_hash(x, z, 5) * 3.0)) if forest else (6 + int(_hash(x, z, 5) * 3.0))
+			var trunk_h := (3 + int(_hash(x, z, 5) * 3.0)) if forest else (4 + int(_hash(x, z, 5) * 3.0))
 			var wood := Blocks.WOOD_FOREST if forest else Blocks.WOOD_JUNGLE
 			var leaf := Blocks.LEAF_FOREST if forest else Blocks.LEAF_JUNGLE
-			var r := 2 if forest else 3
+			var r := 2
 			var cy := base + trunk_h
 			for dy in range(-r, r + 1):
 				for dz in range(-r, r + 1):
@@ -183,24 +194,47 @@ func _plant_trees() -> void:
 
 # ---------------------------------------------------------------- land bridge
 
+## Walk height the bridge reaches at x: it ramps from the forest plateau to the jungle plateau.
+static func bridge_top(x: float, z: float) -> int:
+	var cx := stream_center(z)
+	var t := clampf((x - (cx - STREAM_HALF)) / (STREAM_HALF * 2.0), 0.0, 1.0)
+	return FOREST_TOP + int(round(t * float(JUNGLE_TOP - FOREST_TOP)))
+
+
 func bridge_layer_count() -> int:
-	return GROUND - BRIDGE_FIRST_LAYER + 1
+	return JUNGLE_TOP - BRIDGE_FIRST_LAYER + 1
 
 
-## Fills one horizontal layer of the land bridge. Returns the changed columns.
+## Fills one horizontal layer of the land bridge. Returns the changed cells.
 func raise_bridge_layer(layer: int) -> Array:
 	var y := BRIDGE_FIRST_LAYER + layer
 	var changed := []
 	for z in range(BRIDGE_Z0, BRIDGE_Z1):
 		var cx := stream_center(z)
-		for x in range(int(cx) - 19, int(cx) + 20):
+		for x in range(int(cx - STREAM_HALF) - 1, int(cx + STREAM_HALF) + 2):
+			if x < 1 or x >= SX - 1 or y > bridge_top(x, z):
+				continue
 			var id := get_block(x, y, z)
 			if id == Blocks.AIR or Blocks.is_water(id):
-				var top_id := Blocks.BRIDGE
-				data[idx(x, y, z)] = top_id
+				data[idx(x, y, z)] = Blocks.BRIDGE
 				changed.append(Vector3i(x, y, z))
 				_update_walk(x, z)
 	return changed
+
+
+## Ruins on the land bridge: three at each end. Each is 3 ruin stone blocks.
+static func ruin_sites() -> Array:
+	var out := []
+	for side in [-1.0, 1.0]:
+		for z in [22, 25, 28]:
+			var x := int(round(stream_center(z) + side * 6.0))
+			out.append(Vector2i(x, z))
+	return out
+
+
+func ruin_blocks(site: Vector2i) -> Array:
+	var y := bridge_top(site.x, site.y) + 1
+	return [Vector3i(site.x, y, site.y), Vector3i(site.x, y + 1, site.y), Vector3i(site.x + 1, y, site.y)]
 
 
 # ---------------------------------------------------------------- walking
@@ -225,18 +259,49 @@ func walk_height(x: int, z: int) -> int:
 	return walk_h[z * SX + x]
 
 
+## Block a unit standing in this column stands on.
+func ground_block(x: int, z: int) -> int:
+	var h := walk_height(x, z)
+	if h <= 0:
+		return Blocks.AIR
+	return get_block(x, h - 1, z)
+
+
 ## Smooth ground height under a world position, for placing units.
 func ground_y_at(p: Vector3) -> float:
 	var h := walk_height(int(floor(p.x)), int(floor(p.z)))
 	if h < 0:
-		# Standing on something unwalkable (e.g. water edge): use the top block.
+		# Standing on something unwalkable (e.g. water): use the top non-water block.
 		var x := int(floor(p.x))
 		var z := int(floor(p.z))
 		for y in range(SY - 1, -1, -1):
-			if get_block(x, y, z) != Blocks.AIR:
+			var id := get_block(x, y, z)
+			if id != Blocks.AIR and not Blocks.is_water(id) and not Blocks.is_leaf(id):
 				return float(y + 1)
 		return 0.0
 	return float(h)
+
+
+## Is there water at this world position (a unit standing in it)?
+func water_at(p: Vector3) -> bool:
+	var x := int(floor(p.x))
+	var z := int(floor(p.z))
+	var y := int(floor(p.y + 0.2))
+	return Blocks.is_water(get_block(x, y, z)) or Blocks.is_water(get_block(x, y + 1, z))
+
+
+## Line of sight between two points through solid, non-leaf blocks.
+func line_of_sight(a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var n := int(ceil(d.length() * 2.0))
+	if n <= 1:
+		return true
+	for i in range(1, n):
+		var p := a + d * (float(i) / n)
+		var id := get_block(int(floor(p.x)), int(floor(p.y)), int(floor(p.z)))
+		if Blocks.is_solid(id) and not Blocks.is_leaf(id):
+			return false
+	return true
 
 
 ## Ray through the blocks. Returns {} or {pos: Vector3i, normal: Vector3i, id: int}.

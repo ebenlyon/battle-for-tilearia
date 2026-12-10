@@ -18,8 +18,13 @@ func _ready() -> void:
 	Net.opponent_left.connect(_on_opponent_left)
 	_build_menu()
 	# Automated smoke test: --solo-test runs a short solo match and quits.
-	if "--solo-test" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if "--solo-test" in args:
 		Net.start_solo(1)
+	elif "--host-test" in args:
+		Net.host(0, int(Config.f("port", 7777)))
+	elif "--join-test" in args:
+		Net.join("127.0.0.1", int(Config.f("port", 7777)))
 
 
 func _build_menu() -> void:
@@ -65,8 +70,8 @@ func _build_menu() -> void:
 
 	col.add_child(_label("Your faction (the host picks; the other player gets the other side)"))
 	faction_pick = OptionButton.new()
-	faction_pick.add_item("The Lavender Queen  (forest, west)", 0)
-	faction_pick.add_item("The Briared Flowers  (jungle, east)", 1)
+	faction_pick.add_item("The Carnivorous Queen  (forest, west)", 0)
+	faction_pick.add_item("The Briared Flower  (jungle, east)", 1)
 	col.add_child(faction_pick)
 
 	var host_b := Button.new()
@@ -135,8 +140,11 @@ func _on_match_start(faction: int, solo: bool) -> void:
 	hud.setup(match_node)
 	hud.leave_pressed.connect(_leave_match)
 	loading.visible = false
-	if "--solo-test" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if "--solo-test" in args:
 		_run_smoke_test()
+	elif "--host-test" in args or "--join-test" in args:
+		_run_net_test()
 
 
 func _on_opponent_left() -> void:
@@ -156,41 +164,104 @@ func _leave_match() -> void:
 	status.text = ""
 
 
-## Drives a short solo match headlessly to catch script errors.
+## Two local copies (--host-test and --join-test) check that snapshots and edits reach the joining player.
+func _run_net_test() -> void:
+	var m := match_node
+	for i in 450:
+		await get_tree().process_frame
+		if i == 60 and m.is_host:
+			Net.send_command("dig", [VoxelWorld.QUEEN_POS.x + 1, VoxelWorld.FOREST_TOP, VoxelWorld.QUEEN_POS.y])
+	print("net test host=%s faction=%d state=%d time=%.1f wood=%s creep=%d block=%d" % [str(m.is_host), m.my_faction, m.state.size(), m.time,
+		str(m.players[0].get("wood")), m.creep.count(1), m.world.get_block(VoxelWorld.QUEEN_POS.x + 1, VoxelWorld.FOREST_TOP, VoxelWorld.QUEEN_POS.y)])
+	get_tree().quit()
+
+
+## Drives a solo match headlessly through both factions' rules to catch script errors.
 func _run_smoke_test() -> void:
 	var m := match_node
-	var ids := []
-	for id in m.state:
-		if m.state[id].faction == 1 and m.state[id].kind == Match.Kind.BRIARLING:
-			ids.append(id)
-	print("units at start: ", m.state.size())
-	Net.send_command("move", [ids, 120, 40])
-	Net.send_command("breed", [])
-	Net.send_command("plant", [130, 60])
-	Net.send_command("dig", [130, VoxelWorld.GROUND, 52])
-	Net.send_command("place", [131, VoxelWorld.GROUND + 1, 52])
-	for i in 90:
+	var K := Match.Kind
+	print("ents at start: ", m.ents.size())
+	var q: Match.Ent = m.ents[m.leader_id[0]]
+	var b: Match.Ent = m.ents[m.leader_id[1]]
+	var workers := []
+	var roots := []
+	for e: Match.Ent in m.ents.values():
+		if e.kind == K.WORKER:
+			workers.append(e.id)
+		elif e.kind == K.ROOT:
+			roots.append(e.id)
+	# Mark a tree and some stone for the Queen's workers, jungle trees for the roots.
+	var marked := [0, 0]
+	for z in range(4, VoxelWorld.SZ - 4):
+		for x in range(2, VoxelWorld.SX - 2):
+			var top := m.world.top_block(x, z)
+			var side := VoxelWorld.side_of(x, z)
+			if Blocks.is_trunk(m.world.get_block(x, VoxelWorld.plateau_top(x, z) + 1, z)) and marked[side] < 3:
+				var near := (Vector2(x, z).distance_to(Vector2(VoxelWorld.QUEEN_POS)) < 14.0) if side == 0 else (Vector2(x, z).distance_to(Vector2(VoxelWorld.BRIAR_POS)) < 12.0)
+				if near:
+					m.handle_command(side, "mark", [x, VoxelWorld.plateau_top(x, z) + 1, z, workers if side == 0 else roots])
+					marked[side] += 1
+	print("marked trees: ", marked)
+	m.handle_command(0, "hatch", [1])
+	m.handle_command(1, "seed", [VoxelWorld.BRIAR_POS.x - 3, VoxelWorld.BRIAR_POS.y + 1])
+	m.handle_command(1, "seed", [VoxelWorld.BRIAR_POS.x - 3, VoxelWorld.BRIAR_POS.y + 2])
+	m.handle_command(0, "dig", [VoxelWorld.QUEEN_POS.x + 1, VoxelWorld.FOREST_TOP, VoxelWorld.QUEEN_POS.y])
+	m.handle_command(0, "place", [VoxelWorld.QUEEN_POS.x - 1, VoxelWorld.FOREST_TOP + 1, VoxelWorld.QUEEN_POS.y])
+	for i in 900:
 		await get_tree().process_frame
-	m.time = Config.f("grace_seconds", 300) - 5.0
+	print("t=%.0f queen res W%d S%d G%d  briar res W%d S%d G%d  ents=%d" % [m.time, m.players[0].wood, m.players[0].stone, m.players[0].gold, m.players[1].wood, m.players[1].stone, m.players[1].gold, m.ents.size()])
+	m.players[0].wood += 40
+	m.players[0].stone += 20
+	m.players[1].wood += 40
+	m.handle_command(0, "build", [K.CHRYSALIS, VoxelWorld.QUEEN_POS.x + 3, VoxelWorld.QUEEN_POS.y - 4])
+	var counts := {}
+	for e: Match.Ent in m.ents.values():
+		counts[Match.KIND_NAMES[e.kind]] = counts.get(Match.KIND_NAMES[e.kind], 0) + 1
+	print("kinds: ", counts)
+	# Skip to the end of grace and let the bridge and ruins appear.
+	m.time = Config.f("grace_seconds", 300) - 3.0
+	for i in 150:
+		await get_tree().process_frame
+	print("war at t=%.0f bridge=%d ruins=%s" % [m.time, m.bridge_layers, str(m.ruins_built)])
+	# Barrage the Queen's side, then send the Queen at the Briar's saplings.
+	m.players[1].wood += 30
+	m.handle_command(1, "ability", ["barrage", b.id, VoxelWorld.QUEEN_POS.x + 4, VoxelWorld.QUEEN_POS.y + 6])
+	m.handle_command(1, "ability", ["suneater", b.id])
+	m.players[1].relics.append(Match.Relic.HALBERD)
+	m.players[1].relics.append(Match.Relic.WALL)
+	m.handle_command(1, "relic", [0, "use", []])
+	m.handle_command(1, "relic", [0, "use", [], 34, 25])
+	m.players[0].relics.append(Match.Relic.CHEST)
+	m.handle_command(0, "relic", [0, "nest", []])
 	for i in 60:
 		await get_tree().process_frame
-	print("after: units=%d time=%.1f res=%s bridge=%d" % [m.state.size(), m.time, str(m.resources), m.bridge_layers])
-	var pos = []
-	for id in ids:
-		if m.state.has(id):
-			pos.append(m.state[id].pos)
-	print("moved units: ", pos)
-	# Push toward the enemy leader over the bridge.
-	m.time = Config.f("grace_seconds", 300) + 1.0
-	Net.send_command("attack", [ids, m.leader_id[0]])
-	for i in 1800:
+	var sap := -1
+	for e: Match.Ent in m.ents.values():
+		if e.kind == K.SAPLING and e.faction == 1:
+			sap = e.id
+	if sap != -1:
+		q.pos = m.ents[sap].pos + Vector3(1.0, 0, 0)
+		m.handle_command(0, "ability", ["ensnare"])
+	m.handle_command(0, "ability", ["law"])
+	m._feed(2)
+	print("queen stage=%d feeding=%d vor=%d offers=%s auth=%d" % [m.players[0].stage, m.players[0].feeding, m.players[0].voracity, str(m.players[0].offers), m.players[0].authority])
+	m.handle_command(0, "mutation", [0])
+	m._feed(5)
+	m.handle_command(0, "mutation", [0])
+	print("mutations=%s stage=%d" % [str(m.players[0].mutations), m.players[0].stage])
+	# Walk the Queen to the Briar and fight.
+	if m.ents.has(m.leader_id[0]):
+		m.handle_command(0, "attack", [[m.leader_id[0]], m.leader_id[1]])
+	for i in 2400:
 		await get_tree().process_frame
+		if m.over:
+			break
 		if i % 300 == 0:
-			var info := []
-			for id in ids:
-				if m.state.has(id):
-					info.append("%.0f,%.0f hp%.0f" % [m.state[id].pos.x, m.state[id].pos.z, m.state[id].hp])
-			var q = m.state.get(m.leader_id[0], {})
-			print("t=%.0f units: %s queen hp: %s" % [m.time, str(info), str(q.get("hp", "dead"))])
-	print("ok; block at dig site = %d, placed = %d" % [m.world.get_block(130, VoxelWorld.GROUND, 52), m.world.get_block(131, VoxelWorld.GROUND + 1, 52)])
+			var qq = m.ents.get(m.leader_id[0])
+			var bb = m.ents.get(m.leader_id[1])
+			print("t=%.0f queen %s briar %s auth %d/%d zones %d" % [m.time,
+				("%.0f,%.0f hp%.0f" % [qq.pos.x, qq.pos.z, qq.hp]) if qq else "dead",
+				("hp%.0f thorns %d" % [bb.hp, bb.thorns]) if bb else "dead",
+				m.players[0].authority, m.players[1].authority, m.players[1].zones])
+	print("ok; over=%s ents=%d" % [str(m.over), m.ents.size()])
 	get_tree().quit()

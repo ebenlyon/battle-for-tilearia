@@ -20,7 +20,17 @@ const BRIDGE := 15
 const BUILT_QUEEN := 16
 const BUILT_BRIAR := 17
 const SOIL_FOREST := 18
-const COUNT := 19
+const RUIN := 19
+const CREEP := 20
+const COUNT := 21
+
+## Resource types.
+const RES_NONE := -1
+const RES_WOOD := 0
+const RES_STONE := 1
+const RES_GOLD := 2
+const RES_RUIN := 3
+const RES_NAMES := ["Wood", "Stone", "Gold"]
 
 const COLORS := [
 	Color(0, 0, 0, 0),          # air
@@ -42,15 +52,55 @@ const COLORS := [
 	Color("d7c3ef"),            # Lavender Queen built block
 	Color("c8552e"),            # Briared Flowers built block
 	Color("9c8fa8"),            # forest soil
+	Color("b9a46a"),            # ruin stone
+	Color("2f6b3a"),            # jungle creep
 ]
 
 const NAMES := ["Air", "Bedrock", "Mountain", "Stone", "Ore", "Dirt", "Sand",
 	"Shallow water", "Deep water", "Forest grass", "Jungle grass", "Forest wood",
 	"Forest leaves", "Jungle wood", "Jungle leaves", "Land bridge", "Queen wall",
-	"Briar wall", "Forest soil"]
+	"Briar wall", "Forest soil", "Ruin stone", "Jungle creep"]
 
-## Resources gained by digging this block.
-const YIELD := [0, 0, 0, 1, 6, 1, 1, 0, 0, 1, 1, 3, 1, 3, 1, 0, 1, 1, 1]
+
+
+## Which resource a mined block gives.
+static func resource_of(id: int) -> int:
+	match id:
+		WOOD_FOREST, WOOD_JUNGLE:
+			return RES_WOOD
+		STONE:
+			return RES_STONE
+		ORE:
+			return RES_GOLD
+		RUIN:
+			return RES_RUIN
+	return RES_NONE
+
+
+static func mine_seconds(id: int) -> float:
+	match resource_of(id):
+		RES_WOOD:
+			return Config.f("mine_seconds_wood", 2.0)
+		RES_STONE:
+			return Config.f("mine_seconds_stone", 3.0)
+		RES_GOLD:
+			return Config.f("mine_seconds_gold", 3.0)
+		RES_RUIN:
+			return Config.f("mine_seconds_ruin", 3.0)
+	return Config.f("mine_seconds_soft", 0.5)
+
+
+static func is_forest_ground(id: int) -> bool:
+	return id == GRASS_FOREST or id == SOIL_FOREST or id == WOOD_FOREST or id == LEAF_FOREST or id == BUILT_QUEEN
+
+
+static func is_jungle_ground(id: int) -> bool:
+	return id == GRASS_JUNGLE or id == CREEP or id == WOOD_JUNGLE or id == LEAF_JUNGLE or id == BUILT_BRIAR
+
+
+## Surface blocks that jungle creep paints over.
+static func creepable(id: int) -> bool:
+	return id == GRASS_FOREST or id == GRASS_JUNGLE or id == DIRT or id == SAND or id == SOIL_FOREST
 
 
 static func is_water(id: int) -> bool:

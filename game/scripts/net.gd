@@ -173,14 +173,36 @@ func _rpc_game_over(winner: int) -> void:
 		m.game_over(winner)
 
 
-func send_snapshot(header: PackedFloat32Array, ents: PackedFloat32Array) -> void:
+func broadcast_creep(cells: PackedInt32Array) -> void:
+	_rpc_creep.rpc(cells)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_creep(cells: PackedInt32Array) -> void:
+	var m := _match()
+	if m:
+		m.apply_creep(cells)
+
+
+func broadcast_fx(kind: String, a: Vector3, b: Vector3, dur: float) -> void:
+	_rpc_fx.rpc(kind, a, b, dur)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_fx(kind: String, a: Vector3, b: Vector3, dur: float) -> void:
+	var m := _match()
+	if m:
+		m.show_fx(kind, a, b, dur)
+
+
+func send_snapshot(header: Dictionary, ents: PackedFloat32Array) -> void:
 	if solo or peer == null:
 		return
 	_rpc_snapshot.rpc(header, ents)
 
 
-@rpc("authority", "unreliable_ordered")
-func _rpc_snapshot(header: PackedFloat32Array, ents: PackedFloat32Array) -> void:
+@rpc("authority", "call_remote", "reliable", 1)
+func _rpc_snapshot(header: Dictionary, ents: PackedFloat32Array) -> void:
 	var m := _match()
 	if m:
 		m.apply_snapshot(header, ents)

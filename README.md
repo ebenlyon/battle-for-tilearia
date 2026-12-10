@@ -1,6 +1,6 @@
 # Battle for Tilearia
 
-A two-player voxel strategy game made in Godot. The Lavender Queen against the Briared Flowers.
+A two-player voxel strategy game made in Godot. The Carnivorous Queen against the Briared Flower.
 
 - Website: https://ebenlyon.github.io/battle-for-tilearia/
 - Download: the Windows launcher from the [latest release](https://github.com/ebenlyon/battle-for-tilearia/releases/latest). It installs the game and keeps it updated.
